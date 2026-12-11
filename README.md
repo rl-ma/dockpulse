@@ -1,19 +1,15 @@
-<p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="dockpulse: predict which bike-share stations drain next hour">
-</p>
+# DockPulse
 
-<h3 align="center">Predict which bike-share stations drain next hour, before docks run empty</h3>
+**Predict which bike-share stations drain next hour, before docks run empty**
 
-<p align="center">
-  Six live city feeds turned into next-hour truck dispatch routes and 24-hour shift staffing plans.<br>
-  Built on Capital Bikeshare (Washington, DC) using transparent statistical learning — no black-box trees required.
-</p>
+Six live city feeds turned into next-hour truck dispatch routes and 24-hour shift staffing plans.  
+Built on Capital Bikeshare (Washington, DC) using transparent statistical learning — no black-box trees required.
 
-<br>
+---
 
-<p align="center">
-  <img src="./assets/readme/section-what.svg" width="100%" alt="01 What it does: six live city feeds in, next-hour truck dispatch routes out">
-</p>
+## 01 · What it does
+
+*Six live city feeds in, next-hour truck dispatch routes out.*
 
 <p align="center">
   <img src="./outputs/figures/fig04_kmeans_archetypes.png" width="100%" alt="Four discovered station archetypes across Washington, DC">
@@ -24,11 +20,11 @@
 - **Explains every driver.** Quantifies how rain (`−15.8%` shortage odds), daylight (`+48.4%`), elevation (*downhill asymmetry*), and WMATA Metrorail proximity (`−21.5%` morning shortage odds) move bikes.
 - **Ships as a clickable ops console.** Open [`outputs/dispatch_dashboard.html`](outputs/dispatch_dashboard.html) to scrub a real DC weekday from 6 AM to 9 PM, switch fleet policies, and build Truck #1's route.
 
-<br>
+---
 
-<p align="center">
-  <img src="./assets/readme/section-how.svg" width="100%" alt="02 How it works: three transparent statistical layers">
-</p>
+## 02 · How it works
+
+*Three transparent statistical layers.*
 
 1. **Fuse six city feeds.** Clean `2.18M` Capital Bikeshare trips (`1.65M` docked trips across 4 seasonal months) and enrich the top-100 stations with full-network GBFS dock density, `98` WMATA Metrorail stations (Open Data DC), SRTM station elevation (`6m–67m`), hourly weather + daylight, and US federal holidays.
 2. **Split strictly by calendar day.** Days 1–7 warm up the 1-week lag; Days 8–21 train (`134.4k` rows); Days 22–25 validate (`38.4k`); Days 26–end test (`57.6k`). Zero shuffling, zero leakage.
@@ -41,11 +37,11 @@
   <img src="./outputs/figures/fig08_ts_test_forecasts.png" width="100%" alt="October test week system departures forecast comparison in R">
 </p>
 
-<br>
+---
 
-<p align="center">
-  <img src="./assets/readme/section-start.svg" width="100%" alt="03 Get started: open the Dispatch Console, or rerun the Python + R stack">
-</p>
+## 03 · Get started
+
+*Open the dispatch console, or rerun the python + r stack.*
 
 ### Try the interactive Dispatch Console
 
@@ -99,8 +95,6 @@ report/Appendix.pdf                 5-page technical appendix (+ .tex / .md sour
 
 </details>
 
-<br>
+---
 
-<p align="center">
-  MGSC 661 · McGill Desautels MMA · Group 12 (Ayman Bohsali, Justin Brown, Ajevan Nadarajah, Ruilei Ma)
-</p>
+*MGSC 661 · McGill Desautels MMA · Group 12 (Ayman Bohsali, Justin Brown, Ajevan Nadarajah, Ruilei Ma)*
