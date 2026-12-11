@@ -1,0 +1,14 @@
+column,missing_count,missing_pct
+ride_id,0,0.0
+rideable_type,0,0.0
+started_at,0,0.0
+ended_at,0,0.0
+start_station_name,316268,14.53
+start_station_id,316268,14.53
+end_station_name,334148,15.35
+end_station_id,334888,15.39
+start_lat,0,0.0
+start_lng,0,0.0
+end_lat,1273,0.06
+end_lng,1273,0.06
+member_casual,0,0.0

@@ -1,0 +1,5 @@
+policy,threshold,flags,TP,FP,FN,TN,accuracy,precision,recall_TPR,FNR,FPR,specificity,F1
+Peak-Protection (Val Recall >= 60%),0.11,15130,3854,11276,1903,40567,0.7712,0.2547,0.6694,0.3306,0.2175,0.7825,0.369
+Crew-Efficiency (Val Precision >= 50%),0.54,2280,1200,1080,4557,50763,0.9021,0.5263,0.2084,0.7916,0.0208,0.9792,0.2986
+Default Classifier Cutoff (t = 0.50),0.5,2581,1312,1269,4445,50574,0.9008,0.5083,0.2279,0.7721,0.0245,0.9755,0.3147
+RF Benchmark (Val Precision >= 50%),0.45,2503,1358,1145,4399,50698,0.9038,0.5425,0.2359,0.7641,0.0221,0.9779,0.3288

@@ -1,0 +1,17 @@
+term,p_value,keep_at_5pct
+casual_share,0.31824,False
+ebike_share,0.01487,True
+wind_kmh,0.63737,False
+is_day,0.14206,False
+capacity,0.31446,False
+dist_downtown_km,0.45246,False
+nearby_stations_500m,0.88103,False
+dist_nearest_metro_km,0.61949,False
+temp_c_sq,0.10687,False
+baseline_hist_avg:is_raining,0.0,True
+baseline_hist_avg:temp_c,0.0,True
+baseline_hist_avg:is_holiday,0.0,True
+elevation_m:is_morning_rush,0.30749,False
+elevation_m:is_evening_rush,0.96968,False
+near_metro_300m:is_morning_rush,0.0005,True
+near_metro_300m:is_evening_rush,0.03385,True

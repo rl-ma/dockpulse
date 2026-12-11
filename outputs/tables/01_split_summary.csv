@@ -1,0 +1,4 @@
+split,rows,unique_hours,mean_target,std_target,p90_target,zero_share_pct
+train,134400,1344,-0.0008,2.6321,3.0,34.64
+val,38400,384,-0.0026,2.4413,3.0,38.29
+test,57600,576,-0.0032,2.5375,2.0,42.74

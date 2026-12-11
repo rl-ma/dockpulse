@@ -1,0 +1,13 @@
+driver,std_coef,abs_std_coef,norm_weight_pct
+baseline_hist_avg,1.377,1.377,48.187
+departures,0.518,0.518,18.146
+net_lag0,-0.4,0.4,14.017
+is_day,0.238,0.238,8.337
+temp_c,0.126,0.126,4.406
+is_weekend,0.07,0.07,2.456
+net_lag_1w,-0.049,0.049,1.728
+is_raining,-0.045,0.045,1.591
+capacity,-0.016,0.016,0.554
+near_metro_300m,-0.007,0.007,0.261
+dist_downtown_km,0.005,0.005,0.177
+elevation_m,0.004,0.004,0.14

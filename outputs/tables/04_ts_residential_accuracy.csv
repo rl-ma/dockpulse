@@ -1,0 +1,8 @@
+"model","spec","ljung_box_Q","ljung_box_p","white_noise","test_RMSE","test_MAE","test_MAPE","test_MASE","FVA_vs_sNaive_pct"
+"Naive","Y_{t-1}",97.9,6.83e-11,"No",4.896,3.446,NA,1.1371,3.5
+"Seasonal Naive (24h)","Y_{t-24}",125.92,8.88e-16,"No",4.755,3.571,NA,1.1784,0
+"Average","Mean(train)",571.56,0,"No",4.366,2.806,NA,0.9257,21.44
+"ETS","ETS(A,N,A)",56.9,0.000172,"No",3.789,2.556,NA,0.8434,28.43
+"SARIMA","ARIMA(2,0,0)(2,0,1)[24] with non-zero mean",67.85,4.61e-06,"No",4.366,2.841,NA,0.9373,20.45
+"Standard Linear Reg (lm)","Weather+Workday+HoD",55.53,0.000266,"No",3.799,2.528,NA,0.8342,29.21
+"Dynamic Linear Reg (ARIMAX)","Regression with ARIMA(0,0,1) errors",33.16,0.101,"Yes",3.799,2.527,NA,0.8338,29.24

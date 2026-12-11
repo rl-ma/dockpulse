@@ -1,0 +1,182 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.72in]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{microtype}
+
+\captionsetup{font=footnotesize, labelfont=bf, skip=3pt}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\setlist{nosep, leftmargin=1.4em}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.1cm}\textbf{\Large Technical Appendix --- DockPulse (MGSC 661 Group 12)}\\[2pt]
+\normalsize Data Audit, Full Diagnostics, R Time Series Panels, RF Exclusion Benchmark \& Teamwork Log}
+\author{\small Ayman Bohsali $\cdot$ Justin Brown $\cdot$ Ajevan Nadarajah $\cdot$ Ruilei Ma}
+\date{\footnotesize December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.5cm}
+
+\section*{A1. Data Cleaning Audit, Chronological Splits \& Built-Environment EDA}
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Capital Bikeshare Trip Cleaning Audit (Jan, May, Aug, Oct 2026).}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Cleaning Step} & \textbf{Rows} & \textbf{Share of Raw (\%)} \\
+\midrule
+Raw Capital Bikeshare trips (4 seasonal months) & 2,176,592 & 100.00\% \\
+Excluded: Missing start or end station (99.8\% dockless e-bikes) & 529,525 & 24.33\% \\
+Excluded: Zero or negative duration & 0 & 0.00\% \\
+Excluded: Duration $>24$ hours & 1,276 & 0.06\% \\
+Excluded: Started outside study months & 275 & 0.01\% \\
+\textbf{Final cleaned docked trips} & \textbf{1,646,866} & \textbf{75.66\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Chronological Splits (Top-100 Training Stations $= 46.0\%$ of Activity):} Train (Days 8--21/mo): 134,400 rows (1,344\,h, mean $-0.0008$, SD 2.632, 90th pct $= 3.0$, 34.64\% zeros); Validation (Days 22--25): 38,400 rows (384\,h, 38.29\% zeros); Test (Days 26--end): 57,600 rows (576\,h, 42.74\% zeros).
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.92\textwidth]{../outputs/figures/fig02_eda_elevation_and_metro.png}
+\caption{(a) Downhill asymmetry: station elevation vs.\ 7--9am weekday net loss; (b) Rush-hour imbalance intensity by WMATA Metrorail proximity ($\le 300$\,m).}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.92\textwidth]{../outputs/figures/fig03_eda_weather_and_season.png}
+\caption{(a) Non-linear temperature curve and rain suppression; (b) Seasonal volume drop in winter ($\sim$40\% of peak demand).}
+\end{figure}
+
+\section*{A2. Reproducible Code \& Analytical Workflow}
+All analyses run deterministically from the project root via five modular scripts mirrored in \texttt{notebooks/MGSC661\_Group12\_Master.ipynb}:
+(1) \texttt{src/01\_data\_prep\_and\_eda.py} (ingests 6 sources, cleans trips, builds chronological panel \& Oct 744\,h series);
+(2) \texttt{src/02\_unsupervised\_and\_ols.py} (train-only k-Means $k=4$, OLS M1/M2/M3, nested $F$-test, 4-assumption suite, RF benchmark);
+(3) \texttt{src/03\_logistic\_classification.py} (MLE GLM, ORs, sensitivity weights, ROC/AUC, unit-economics sensitivity);
+(4) \texttt{src/04\_time\_series\_arimax.R} (native R \texttt{forecast}/\texttt{ggplot2} 8-step workflow);
+(5) \texttt{src/05\_build\_dispatch\_demo.py} (generates interactive \texttt{outputs/dispatch\_dashboard.html}).
+
+\section*{A3. Multiple OLS (M3) HC3 Key Coefficients \& 4-Assumption Diagnostics}
+\begin{table}[h!]
+\centering\footnotesize
+\caption{M3 Reduced Interaction OLS Key Terms ($n=134{,}400$, $R^2=0.3766$, Nested $F=0.881, p=0.5498$ vs.\ M2).}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Term} & \textbf{Coef ($\hat{\beta}$)} & \textbf{OLS SE} & \textbf{HC3 SE} & \textbf{$t_{\text{HC3}}$} & \textbf{$p_{\text{HC3}}$} \\
+\midrule
+\texttt{baseline\_hist\_avg} (Winter ref.) & 0.8051 & 0.0082 & 0.0122 & 66.01 & $<0.0001$ \\
+\texttt{baseline\_hist\_avg $\times$ Fall} & 0.3299 & 0.0151 & 0.0245 & 13.47 & $<0.0001$ \\
+\texttt{baseline\_hist\_avg $\times$ Summer} & 0.2323 & 0.0205 & 0.0325 & 7.14 & $<0.0001$ \\
+\texttt{baseline\_hist\_avg $\times$ Spring} & 0.1928 & 0.0170 & 0.0263 & 7.32 & $<0.0001$ \\
+\texttt{baseline\_hist\_avg $\times$ is\_raining} & $-0.1706$ & 0.0118 & 0.0183 & $-9.33$ & $<0.0001$ \\
+\texttt{baseline\_hist\_avg $\times$ is\_holiday} & $-0.3647$ & 0.0224 & 0.0320 & $-11.40$ & $<0.0001$ \\
+\texttt{baseline\_hist\_avg $\times$ temp\_c} & 0.0045 & 0.0007 & 0.0012 & 3.79 & 0.0001 \\
+\texttt{net\_lag0} / \texttt{net\_lag1} & $-0.0958$ / $-0.0547$ & 0.0028 / 0.0023 & 0.0040 / 0.0030 & $-23.82$ / $-18.05$ & $<0.0001$ \\
+\texttt{elevation\_m} (meters) & $+0.0008$ & 0.0004 & 0.0004 & 2.16 & 0.0310 \\
+\texttt{ebike\_share} (0 to 1) & $+0.0366$ & 0.0160 & 0.0152 & 2.41 & 0.0158 \\
+\texttt{near\_metro\_300m $\times$ is\_morning\_rush} & $-0.1698$ & 0.0483 & 0.0571 & $-2.97$ & 0.0029 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.92\textwidth]{../outputs/figures/fig05_ols_diagnostics.png}
+\caption{M3 OLS 4-Assumption Diagnostics: (a) Residuals vs.\ Fitted (funnel variance $\rightarrow$ HC3 SEs); (b) Normal Q--Q plot ($W=0.949$); (c) Top-500 Cook's Distances (zero rows $>1$; max $=0.016$).}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.90\textwidth]{../outputs/figures/fig11_ols_h2_error_audit.png}
+\caption{Hypothesis 2 error audit: M3 Interaction OLS cuts Winter MAE by 16.6\% and beats Historical Average across all four archetypes.}
+\end{figure}
+
+\section*{A4. Classification Dispatch Policies \& Confusion Matrix Summary}
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Frozen Test Classification Policies ($n=57{,}600$ station-hours; 5,755 true $\ge 3$-bike shortages).}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\toprule
+\textbf{Policy} & \textbf{$t$} & \textbf{Flags} & \textbf{TP} & \textbf{FP} & \textbf{FN} & \textbf{TN} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} \\
+\midrule
+Peak-Protection (L2 MLE) & 0.11 & 15,130 & 3,852 & 11,278 & 1,903 & 40,567 & 77.1\% & 25.5\% & \textbf{66.9\%} & \textbf{0.369} \\
+Default Cutoff (L2 MLE)  & 0.50 & 2,581  & 1,312 & 1,269  & 4,443 & 50,576 & 90.1\% & 50.8\% & 22.8\% & 0.315 \\
+Crew-Efficiency (L2 MLE) & 0.54 & 2,280  & 1,200 & 1,080  & 4,555 & 50,765 & \textbf{90.2\%} & \textbf{52.6\%} & 20.8\% & 0.299 \\
+\emph{RF Benchmark (Excl.)} & \emph{0.45} & \emph{2,503} & \emph{1,358} & \emph{1,145} & \emph{4,397} & \emph{50,700} & \emph{90.4\%} & \emph{54.3\%} & \emph{23.6\%} & \emph{0.329} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.90\textwidth]{../outputs/figures/fig10_dispatch_threshold_and_roi.png}
+\caption{(a) Precision--Recall trade-off across probability cutoffs $t$ (Lecture 8); (b) Illustrative net savings across shortage-to-truck cost ratios ($1.5\times$--$4.0\times$), showing the break-even floor near $1.6\times$.}
+\end{figure}
+
+\section*{A5. R Time Series Decomposition, ACF/PACF \& Residual Check Panels}
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Exact Training ACF \& PACF Lag Diagnostics ($n=576$\,h; 95\% white-noise bound $= \pm 0.082$).}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{October 2026 Series} & \textbf{ACF L1} & \textbf{ACF L12} & \textbf{ACF L24} & \textbf{ACF L48} & \textbf{ACF L168} & \textbf{PACF L1} & \textbf{PACF L2} & \textbf{PACF L3} & \textbf{PACF L24} \\
+\midrule
+Track A: System Departures & $+0.839$ & $-0.420$ & $+0.791$ & $+0.644$ & $+0.639$ & $+0.839$ & $-0.433$ & $+0.064$ & $+0.082$ \\
+Track B: \emph{11th \& Kenyon} Net Loss & $+0.367$ & $-0.300$ & $+0.387$ & $+0.289$ & $+0.296$ & $+0.367$ & $+0.026$ & $+0.059$ & $+0.177$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.90\textwidth]{../outputs/figures/fig07a_ts_decomposition.png}
+\caption{Classical additive decomposition of Oct 2026 hourly system departures (\texttt{freq = 24}).}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.94\textwidth]{../outputs/figures/fig07b_ts_acf_pacf.png}
+\caption{2$\times$2 ACF \& PACF diagnostics: (a--b) Track A System Departures confirming 24\,h/168\,h cycles and AR(2) PACF cutoff; (c--d) Track B \emph{11th \& Kenyon} Net Loss showing 12\,h commute reversal and lag-1/lag-24 PACF spikes.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.86\textwidth]{../outputs/figures/fig09_arimax_residuals.png}
+\caption{\texttt{checkresiduals(fit\_dlr)} for Track A ARIMAX (\texttt{ARIMA(2,0,4)} errors), cutting Ljung--Box $Q^*$ tenfold vs.\ \texttt{lm()}.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.86\textwidth]{../outputs/figures/fig12_trackb_arimax_residuals.png}
+\caption{\texttt{checkresiduals(r\_dlr\_fit)} for Track B (\emph{11th \& Kenyon} Net Loss, \texttt{ARIMA(0,0,1)} errors)---the \textbf{only} model passing Ljung--Box white noise ($Q^*=33.16, p=0.101$ at 24 lags; $p=0.127$ at 48 lags).}
+\end{figure}
+
+\section*{A6. Controlled Random Forest Exclusion Benchmark \& Teamwork Log}
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Flexibility vs.\ Interpretability Trade-Off (Lecture 1, Figure 2.7): Why Random Forest Is Excluded.}
+\begin{tabular}{@{}p{3.5cm}p{4.3cm}p{3.9cm}p{4.1cm}@{}}
+\toprule
+\textbf{Criterion} & \textbf{MGSC 661 Stack (M3 + L2)} & \textbf{RF Benchmark (Excluded)} & \textbf{Business Verdict} \\
+\midrule
+Test RMSE / MASE & 2.3482 / 0.6677 & 2.3375 / 0.6524 & Only 0.011 bikes/hr (0.45\%) gap. \\
+Rush-Hour P@10 & \textbf{31.83\%} & 31.51\% & \textbf{M3 OLS wins} on crew ranking. \\
+Test ROC-AUC & 0.8073 & 0.8285 & +0.021 AUC does not justify opacity. \\
+Inference / Auditability & HC3 SEs, $p$-values, 95\% OR CIs & None (black-box splits) & Required by transit agencies. \\
+Fit Time & 4.86\,s (OLS) / 0.78\,s (Logit) & 8.08\,s / 1.45\,s & Faster hourly production refresh. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Teamwork \& AI Verification (Group 12):} Ayman Bohsali led data ingestion, GBFS/Open-Meteo integration, and cleaning; Justin Brown led k-Means archetypes and OLS interaction diagnostics; Ajevan Nadarajah led MLE Logistic Regression, ROC/AUC, and dispatch unit economics; Ruilei Ma led the R Time Series/ARIMAX track, Dispatch Console demo, and Final Report/LaTeX synthesis. AI assistants accelerated code/LaTeX drafting, while the team independently caught and fixed three statistical defects: collinear rush-hour indicators in OLS, \texttt{is\_day}/hour-of-day collinearity in R ARIMAX, and aligning \texttt{lm()} vs.\ ARIMAX regressors. Every figure and metric traces directly to \texttt{outputs/tables/}.
+
+\end{document}

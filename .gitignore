@@ -1,0 +1,23 @@
+# Data files (large raw/processed files)
+data/raw/
+data/processed/
+
+# Python / Jupyter / R
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.Rhistory
+.RData
+.Rproj.user/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# OS
+.DS_Store

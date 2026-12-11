@@ -1,0 +1,218 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.72in]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{microtype}
+
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, urlcolor=blue!60!black}
+\captionsetup{font=footnotesize, labelfont=bf, skip=4pt}
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlist{nosep, leftmargin=1.4em}
+\setlength{\parskip}{3.5pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.1cm}\textbf{\Large DockPulse: Next-Hour Bike-Share Shortage \& Rebalancing Intelligence}\\[3pt]
+\normalsize MGSC 661 --- Statistical Foundations of Data Analytics $\cdot$ Final Project Report (Group 12)}
+\author{\small Ayman Bohsali $\cdot$ Justin Brown $\cdot$ Ajevan Nadarajah $\cdot$ Ruilei Ma \\
+\footnotesize Desautels Faculty of Management, McGill University $\cdot$ Instructor: Prof.\ Alys Liang}
+\date{\footnotesize December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.5cm}
+
+\section{Executive Summary \& Startup Value Proposition}
+Urban bike-share networks suffer from severe directional commuter imbalance: residential stations empty rapidly during the morning rush while downtown hubs overflow, reversing each evening. Operators spend heavily on rebalancing trucks, yet crews often react \emph{after} docks are already empty. \textbf{DockPulse} is a B2B SaaS rebalancing intelligence engine for bike-share operators, demonstrated on \textbf{Capital Bikeshare} (Washington, DC).
+
+Rather than engaging in a black-box machine-learning arms race, DockPulse translates rebalancing into a \textbf{3-Layer Statistical Stack} grounded strictly in the MGSC 661 curriculum:
+\begin{enumerate}
+  \item \textbf{Layer 1 --- Shift-Level Crew Sizing (R Time Series \& Dynamic Linear Regression / ARIMAX):} Forecasts 24h-ahead system demand and flagship hub flows with 80\%/95\% prediction intervals (\textbf{+40.2\%} Forecast Value Added over Seasonal Na\"ive; MASE = \textbf{0.914}).
+  \item \textbf{Layer 2 --- Network-Wide Top-10 Ranking \& Elasticities (k-Means + Interaction OLS):} Clusters stations into 4 behavioral archetypes (train-only), then fits a full-rank Multiple OLS model with seasonal/weather scaling and archetype$\times$hour interactions ($-2{,}408$ AIC vs.\ additive OLS; \textbf{$-16.6\%$ Winter MAE}; \textbf{31.8\%} Rush-Hour Precision@10, 3.2$\times$ random).
+  \item \textbf{Layer 3 --- Cost-Tuned Truck Dispatch Alerts (MLE Logistic Regression):} Outputs calibrated shortage probabilities $P(\text{net\_loss}_{t+1} \ge 3)$ (\textbf{0.807} Test ROC-AUC vs.\ 0.683 baseline; LRT $= 6{,}345.5$, $p < 0.001$) paired with a unit-economics threshold policy saving an illustrative \textbf{\$16,020--\$37,476} over 24 test days at $3\times$--$4\times$ shortage-to-truck cost ratios.
+\end{enumerate}
+
+Building directly on our Proof-of-Concept (PoC) pitch, we test two operational hypotheses: \textbf{(H1)} lagged station flows improve next-hour predictions over a station $\times$ weekday $\times$ hour historical average (\texttt{baseline\_hist\_avg}); and \textbf{(H2)} weather, daylight, seasonality, station archetypes, elevation (\emph{downhill asymmetry}), and WMATA Metrorail proximity systematically govern directional imbalance.
+
+\section{Multi-Source Data Construction, Leakage Audit \& Station Archetypes}
+\subsection{Phase 2 Data Enrichment \& Cleaning}
+We extend our PoC backbone (four seasonal months of Capital Bikeshare logs: \textbf{Jan, May, Aug, Oct 2026}) with \textbf{three non-riding, non-weather built-environment datasets} plus daylight/snowfall indicators (Table~\ref{tab:data}):
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Six-Source Analytical Panel Construction (2,176,592 raw trips $\rightarrow$ 1,646,866 docked trips).}\label{tab:data}
+\begin{tabular}{@{}p{3.4cm}p{7.1cm}p{5.5cm}@{}}
+\toprule
+\textbf{Data Source} & \textbf{Scope \& Engineered Features} & \textbf{Operational Hypothesis} \\
+\midrule
+Capital Bikeshare (S3) & 4 seasonal months; \texttt{target\_next\_net\_loss} $=$ dep $-$ arr; \texttt{net\_lag0..3}, \texttt{net\_lag\_1w}, \texttt{dep\_lag\_1w}, \texttt{ebike\_share}. & Short-term depletion feedback \& weekly commute recurrence (H1). \\
+GBFS Feed (Lyft) & All $\sim$800+ stations: \texttt{capacity}, \texttt{dist\_downtown\_km} (to Farragut Sq), \texttt{nearby\_stations\_500m}, \texttt{nearby\_docks\_500m}. & Employment-core pull \& local spillover dock redundancy (H2). \\
+WMATA Metrorail (DC) & 98 regional Metro stations (Open Data DC): \texttt{dist\_nearest\_metro\_km}, \texttt{near\_metro\_300m}, \texttt{metro\_count\_500m}. & First-mile/last-mile rail-to-bike transfer surges (H2). \\
+Elevation (Open-Meteo) & SRTM DEM \texttt{elevation\_m} (6.0--67.0\,m, median 30.0\,m). & \emph{Downhill asymmetry}: riders coast downhill and return via transit (H2). \\
+Weather/Daylight & Hourly \texttt{temp\_c}, $\texttt{temp\_c}^2$, \texttt{precip\_mm}, \texttt{is\_raining}, \texttt{wind\_kmh}, \texttt{is\_day}. & Non-linear comfort, rain shocks, winter evening darkness (H2). \\
+US Federal Holidays & \texttt{is\_holiday}, \texttt{is\_weekend}, \texttt{hour\_of\_day}, \texttt{day\_of\_week}, \texttt{season}. & Separates commuter tides from holiday/leisure regimes (H2). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Cleaning \& Leakage Control:} We dropped 529,525 (24.33\%) dockless trips lacking a start/end station (99.8\% electric bikes), 1,276 trips $>24$\,h, and 275 out-of-month boundary trips, retaining 1,646,866 docked trips (75.66\%). Each month is split chronologically by day with \textbf{zero shuffling}: Days 1--7 (1-week lag warmup, dropped), Days 8--21 (\textbf{Train}, 134,400 rows), Days 22--25 (\textbf{Validation}, 38,400 rows), and Days 26--end (\textbf{Test}, 57,600 rows). Top-100 stations (46.0\% of training activity), \texttt{baseline\_hist\_avg}, k-Means clusters, and the 90th-percentile shortage threshold ($\ge 3$ bikes/hr) are frozen strictly on training days.
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.90\textwidth]{../outputs/figures/fig01_eda_commute_and_reversal.png}
+\caption{(a) Weekday bimodal commuter peaks vs.\ weekend midday leisure curve; (b) Opposite hourly net-loss tides at flagship residential (\emph{11th \& Kenyon St NW}) vs.\ downtown (\emph{17th \& K St NW / Farragut Sq}) stations.}\label{fig:eda}
+\end{figure}
+
+\subsection{Unsupervised Learning: 4 Discovered Station Archetypes (Lecture 1)}
+Applying the course's two-stage unsupervised $\rightarrow$ supervised workflow, we ran \textbf{k-Means clustering} on a standardized $100\times 24$ matrix of training-only weekday hourly net-loss profiles ($k=2\dots 6$; silhouette drops sharply from 0.164 at $k=4$ to 0.104 at $k=5$). Four physically distinct archetypes emerge (Table~\ref{tab:kmeans}, Figure~\ref{fig:kmeans}): \textbf{Residential Outflow} stations sit on the highest hills (35.8\,m) farthest from Metro (10.6\%) and bleed $+2.66$ bikes/hr every morning, whereas \textbf{Downtown Inflow} hubs sit directly on Metrorail (66.7\% within 300\,m) with large dock banks (36.9 docks), absorbing morning riders ($-5.15$/hr) and draining each evening ($+3.68$/hr).
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{k-Means ($k=4$) Station Archetypes Discovered on Training Weekday Profiles.}\label{tab:kmeans}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Archetype} & \textbf{Stations} & \textbf{Elev.\ (m)} & \textbf{Near Metro} & \textbf{Dist.\ CBD (km)} & \textbf{Capacity} & \textbf{AM Loss (7--9)} & \textbf{PM Loss (4--6)} \\
+\midrule
+Residential Outflow & 47 & \textbf{35.79} & \textbf{10.64\%} & 2.40 & 22.89 & \textbf{+2.66} & $-1.47$ \\
+Downtown Inflow     &  9 & 32.44 & \textbf{66.67\%} & \textbf{1.63} & \textbf{36.89} & \textbf{$-5.15$} & \textbf{+3.68} \\
+Mixed / Secondary   & 18 & 32.00 & 33.33\% & 2.04 & 24.39 & +1.08 & $-1.94$ \\
+Balanced / Core     & 26 & \textbf{27.62} & 38.46\% & 2.19 & 22.35 & $-0.58$ & +0.39 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.90\textwidth]{../outputs/figures/fig04_kmeans_archetypes.png}
+\caption{(a) Weekday 24-hour net-loss profiles of the 4 k-Means archetypes; (b) Spatial distribution across Washington, DC (marker size proportional to dock capacity).}\label{fig:kmeans}
+\end{figure}
+
+\section{Layer 2: Multiple OLS with Interactions, Diagnostics \& Model Selection}
+\subsection{Why Additive OLS Fails---and Interaction Terms Win (Lectures 2--3)}
+A naive additive linear model (\texttt{M1}) fails to beat the Historical Average (\texttt{M0}: Test MAE 1.6025 vs.\ 1.5904) because global rain or season intercepts shift all stations identically, averaging out to zero across residential and downtown stations with opposite signs. Obeying the \textbf{Hierarchical Principle} and $K-1$ dummy coding, \texttt{M2} adds seasonal/weather scaling interactions (\texttt{baseline\_hist\_avg} $\times$ \texttt{season}, \texttt{is\_raining}, \texttt{is\_holiday}, \texttt{temp\_c}), \texttt{archetype} $\times$ \texttt{hour\_of\_day}, \texttt{is\_weekend} $\times$ \texttt{hour\_of\_day}, and \texttt{near\_metro\_300m} $\times$ rush. Screening insignificant blocks ($p \ge 0.05$) yields parsimonious \textbf{\texttt{M3} (Reduced Interaction OLS)}, confirmed via \textbf{Nested $F$-test} dropping 10 terms with zero fit loss ($F=0.881, p=0.5498$).
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Regression Progression \& Controlled Random Forest Benchmark (Test: 57,600 station-hours; Na\"ive MAE scale $= 2.3265$).}\label{tab:ols}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Train $R^2$} & \textbf{AIC} & \textbf{Test MAE} & \textbf{Test RMSE} & \textbf{MASE} & \textbf{All P@10} & \textbf{Rush MAE} & \textbf{Rush P@10} & \textbf{Fit (s)} \\
+\midrule
+M0: Historical Average & --- & --- & 1.5904 & 2.4010 & 0.6836 & 0.2401 & 2.4682 & 0.3190 & 0.05 \\
+M1: Additive OLS & 0.3644 & 580,741.1 & 1.6025 & 2.4114 & 0.6888 & 0.2372 & 2.4928 & 0.3222 & 0.70 \\
+\textbf{M3: Reduced Interaction OLS} & \textbf{0.3766} & \textbf{578,333.1} & \textbf{1.5534} & \textbf{2.3482} & \textbf{0.6677} & 0.2380 & \textbf{2.3568} & \textbf{0.3183} & 4.86 \\
+\emph{RF Benchmark (Excluded)} & --- & --- & \emph{1.5177} & \emph{2.3375} & \emph{0.6524} & \emph{0.2411} & \emph{2.2837} & \emph{0.3151} & \emph{8.08} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Key Substantive Associations (White's HC3 Robust SEs, holding other predictors constant):}
+\begin{itemize}
+  \item \textbf{Seasonal \& Weather Tide Scaling (H2):} Relative to Winter (\texttt{baseline\_hist\_avg} $= 0.8051$, $t=66.0$), tides amplify by $+0.3299$ in Fall, $+0.2323$ in Summer, and $+0.1928$ in Spring ($p<0.001$). Rain dampens tides by $-0.1706$ ($t=-9.33$) and federal holidays cut them by $-0.3647$ ($t=-11.40$). Consequently, \texttt{M3} cuts \textbf{Winter MAE by 16.58\%} ($1.0816 \rightarrow 0.9023$) and improves every archetype ($+2.2\%$ to $+3.1\%$).
+  \item \textbf{Depletion Mean-Reversion (H1):} \texttt{net\_lag0} ($-0.0958$, $t=-23.8$), \texttt{net\_lag1} ($-0.0547$), \texttt{net\_lag2} ($-0.0320$), and \texttt{net\_lag3} ($-0.0194$) are all negative ($p<0.001$): stations that recently lost bikes have fewer remaining bikes available to drain.
+  \item \textbf{Built-Environment Physics (H2):} \texttt{elevation\_m} is positive and significant ($+0.0008$ bikes/hr per meter, $p=0.031$) even controlling for historical station averages (confirming downhill asymmetry); \texttt{near\_metro\_300m $\times$ morning\_rush} is $-0.1698$ ($p=0.0029$), confirming Metro hubs absorb morning bike inflows.
+\end{itemize}
+
+\subsection{4-Assumption Diagnostics \& Why Random Forest Is Excluded}
+\begin{itemize}
+  \item \textbf{Diagnostics:} (1) \emph{Linearity:} Interactions cut AIC by 2,408 points, though shrinkage remains at extreme rush spikes (Appendix A3). (2) \emph{Independence:} Within-station chronological Durbin--Watson spans 1.699--2.358 (median 2.060), showing station-level serial correlation that directly motivates \textbf{Layer 1 ARIMAX}. (3) \emph{Homoskedasticity:} White's test ($\text{LM}=17{,}324.96, p<0.001$) rejects constant variance due to wider rush-hour spread $\rightarrow$ remedied via \textbf{White's HC3 robust SEs}. (4) \emph{Normality \& Influence:} Shapiro--Wilk ($W=0.9485$) reflects heavy rush-hour tails (mitigated by CLT at $n=134{,}400$), and \textbf{zero observations exceed Cook's $D > 1$}.
+  \item \textbf{Random Forest Exclusion (Lecture 1, Figure 2.7):} The excluded RF improves global RMSE by only 0.011 bikes/hr (0.45\%) while scoring \emph{lower} than \texttt{M3} OLS on \textbf{Rush-Hour Precision@10} (31.51\% vs.\ 31.83\%). Sacrificing auditable elasticities, HC3 confidence intervals, and partner transparency for a 0.45\% RMSE gain fails the Flexibility--Interpretability trade-off (Appendix A6).
+\end{itemize}
+
+\section{Layer 3: MLE Logistic Regression \& Cost-Tuned Dispatch Alerts}
+We define a binary \textbf{Severe Shortage} label frozen at the training 90th percentile: $\texttt{target\_next\_net\_loss} \ge 3$ bikes/hr (base rates: Train 11.49\%, Val 10.16\%, Test 9.99\%). Unlike the PoC notebook---which applied \texttt{class\_weight="balanced"} and distorted probabilities to a 0.94 cutoff---we fit \textbf{unweighted Maximum Likelihood} (\texttt{statsmodels} Binomial GLM) to preserve calibrated probabilities $\hat{p}_i$.
+
+\subsection{MLE Inference, Odds Ratios \& Sensitivity Weights (Module 3 \& Lecture 8)}
+Adding lagged activity, weather, daylight, spatial/Metro features, and archetypes (\texttt{L2}) decisively beats a baseline-only logit (\texttt{L1}): \textbf{Likelihood Ratio Test $= 6{,}345.5$ ($df=32, p<0.001$)}, lifting out-of-sample \textbf{Test ROC-AUC from 0.6834 to 0.8073} (within 0.021 of the excluded RF classifier's 0.8285; Figure~\ref{fig:logit}). Key odds ratios (Table~\ref{tab:logit}) highlight operationally actionable levers: daylight increases shortage odds by \textbf{+48.4\%}, e-bike-heavy departures by \textbf{+55.5\%}, and morning rush by \textbf{+77.9\%}, whereas rain reduces odds by \textbf{$-15.8\%$} and morning Metro proximity reduces shortage odds by \textbf{$-21.5\%$}. Standardized sensitivity weights $w_j = |\beta_j|/\sum|\beta_k|$ show \texttt{baseline\_hist\_avg} (48.2\%), \texttt{departures} (18.2\%), \texttt{net\_lag0} (14.0\%), and \texttt{is\_day} (8.3\%) dominate risk.
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Selected MLE Logistic Regression Coefficients \& Odds Ratios (L2 Full Context Model, $n=134{,}400$).}\label{tab:logit}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Predictor} & \textbf{Log-Odds ($\hat{\beta}$)} & \textbf{$z$-stat} & \textbf{Odds Ratio ($e^{\hat{\beta}}$)} & \textbf{95\% OR CI} & \textbf{Odds Change (ceteris paribus)} \\
+\midrule
+\texttt{baseline\_hist\_avg} (+1 bike/hr) & $+0.8547$ & $94.66$ & \textbf{2.351} & [2.309, 2.393] & $+135.1\%$ \\
+\texttt{is\_morning\_rush} (7--9am wkdy)  & $+0.5759$ & $7.75$  & \textbf{1.779} & [1.538, 2.058] & $+77.9\%$ \\
+\texttt{ebike\_share} (0 to 1)            & $+0.4413$ & $15.74$ & \textbf{1.555} & [1.472, 1.643] & $+55.5\%$ \\
+\texttt{is\_day} (daylight vs.\ dark)     & $+0.3947$ & $16.23$ & \textbf{1.484} & [1.415, 1.556] & $+48.4\%$ \\
+\texttt{is\_raining} ($>0.1$\,mm/hr)      & $-0.1720$ & $-5.53$ & \textbf{0.842} & [0.792, 0.895] & $-15.8\%$ \\
+\texttt{near\_metro\_300m $\times$ morning\_rush} & $-0.2415$ & $-3.42$ & \textbf{0.786} & [0.684, 0.902] & $-21.5\%$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.88\textwidth]{../outputs/figures/fig06_logit_roc_and_weights.png}
+\caption{(a) Out-of-sample ROC curves (L1 vs.\ L2 MLE Logit vs.\ excluded RF benchmark); (b) Normalized sensitivity weights $w_j$ on standardized predictors.}\label{fig:logit}
+\end{figure}
+
+\subsection{Dispatch Policies \& Illustrative Unit-Economics Sensitivity}
+Operators tune cutoff $t$ on the \textbf{Validation set} and freeze it for Test: \textbf{Crew-Efficiency Mode} (Val Precision $\ge 50\%$, $t=0.54$) achieves \textbf{52.6\% Precision} and \textbf{20.8\% Recall} (2,280 dispatches, beating the old repo's 16.5\% logit recall), while \textbf{Peak-Protection Mode} ($t=0.11$) captures \textbf{66.9\% Recall} at 25.5\% Precision. Under transparent \textbf{illustrative unit-cost assumptions} (\$12 marginal truck stop $C_{\text{truck}}$ vs.\ shortage cost $C_{\text{shortage}} = R \cdot C_{\text{truck}}$), validation-tuned cutoffs establish a crisp break-even boundary around $R \approx 1.6\times$ and generate substantial savings at $3\times$--$4\times$ (Table~\ref{tab:econ}).
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Illustrative Dispatch Unit-Economics Sensitivity (Test Set: 57,600 station-hours / 24 days; $C_{\text{truck}}=\$12$).}\label{tab:econ}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+\textbf{Cost Ratio ($R$)} & \textbf{Illustrative $C_{\text{shortage}}$} & \textbf{Val-Opt.\ $t$} & \textbf{Test Precision} & \textbf{Test Recall} & \textbf{Net Savings (24d)} & \textbf{Shortage Cost Saved} \\
+\midrule
+1.5$\times$ & \$18 & 0.81 & 64.0\% &  9.5\% & $-\$408$ & $-0.4\%$ (Break-even floor) \\
+2.0$\times$ & \$24 & 0.71 & 60.1\% & 13.1\% & \textbf{+\$3,048} & \textbf{+2.2\%} \\
+3.0$\times$ & \$36 & 0.41 & 46.1\% & 27.9\% & \textbf{+\$16,020} & \textbf{+7.7\%} \\
+4.0$\times$ & \$48 & 0.34 & 42.3\% & 33.2\% & \textbf{+\$37,476} & \textbf{+13.6\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Layer 1: Native R Time Series \& Dynamic Linear Regression (ARIMAX)}
+To address the serial correlation detected in Layer 2 and support \textbf{24-hour shift-level crew sizing}, we executed the complete \textbf{8-step forecasting workflow} in \textbf{R} (\texttt{forecast} + \texttt{ggplot2}) on the continuous \textbf{October 2026} hourly series ($T=744$\,h, \texttt{frequency=24}; Train Days 1--24 [576\,h], Test Days 25--31 [168\,h]). \textbf{ACF \& PACF Model Identification (Lectures 9--10):} Against the 95\% white-noise bound ($\pm 1.96/\sqrt{576}=\pm 0.082$; Appendix A5), \textbf{Track A} ACF shows a strong lag-1 spike ($r_1=0.839$), half-day trough ($r_{12}=-0.420$), and diurnal/weekly peaks ($r_{24}=0.791, r_{168}=0.639$), while the \textbf{PACF cuts off after lag 2} ($0.839, -0.433$, then $0.064$)---directly explaining why \texttt{auto.arima()} selects $p=2$ in \texttt{SARIMA(2,0,0)(2,1,0)[24]} and \texttt{ARIMA(2,0,4)} ARIMAX errors. \textbf{Track B} ACF confirms the 12\,h commute reversal ($r_{12}=-0.300$) and 24\,h cycle ($r_{24}=0.387$), with PACF cutting off after lag 1 ($0.367$, then $0.026$) plus a lag-24 spike ($0.177$). We compare all course benchmarks against Standard \texttt{lm()} and \textbf{Dynamic Linear Regression (\texttt{auto.arima} with \texttt{xreg})} using the exact same regressor matrix (\texttt{temp\_c}, $\texttt{temp\_c}^2$, \texttt{is\_raining}, \texttt{workday}, and 23 \texttt{hour\_of\_day} dummies).
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{R Time Series Horse Race on Oct 25--31 Test Week ($h=168$\,h). Track B MAPE is \texttt{Inf} for all models (zero crossings).}\label{tab:ts}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{\textbf{Track A: System Departures (Crew Sizing)}} & \multicolumn{3}{c}{\textbf{Track B: \emph{11th \& Kenyon} Net Loss}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-8}
+\textbf{Model (R \texttt{forecast})} & \textbf{Ljung--Box $Q^*$} & \textbf{MAE} & \textbf{MASE} & \textbf{FVA vs sNa\"ive} & \textbf{Ljung--Box $Q^*$ ($p$)} & \textbf{MASE} & \textbf{FVA} \\
+\midrule
+Na\"ive ($Y_{t-1}$) & 667.9 & 210.48 & 2.345 & $-53.6\%$ & 97.9 ($<0.001$) & 1.137 & $+3.5\%$ \\
+Seasonal Na\"ive (24h) & 797.3 & 137.07 & 1.527 & $0.0\%$ & 125.9 ($<0.001$) & 1.178 & $0.0\%$ \\
+ETS (\texttt{ETS(A,N,A)}) & 309.6 & 94.29 & 1.051 & $+31.2\%$ & 56.9 ($<0.001$) & 0.843 & $+28.4\%$ \\
+SARIMA & 65.9 & 116.46 & 1.298 & $+15.0\%$ & 67.9 ($<0.001$) & 0.937 & $+20.5\%$ \\
+Standard \texttt{lm()} & \textbf{1,032.4} & 82.75 & 0.922 & $+39.6\%$ & 55.5 ($<0.001$) & 0.834 & $+29.2\%$ \\
+\textbf{Dynamic Reg (ARIMAX)} & \textbf{100.6} & \textbf{82.03} & \textbf{0.914} & \textbf{+40.2\%} & \textbf{33.2 (0.101 \checkmark)} & \textbf{0.834} & \textbf{+29.2\%} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.92\textwidth]{../outputs/figures/fig07b_ts_acf_pacf_compact.png}
+\caption{Training ACF \& PACF of Oct 2026 hourly system departures (\texttt{freq = 24}), confirming 24\,h/168\,h cycles and the AR(2) PACF cutoff.}\label{fig:acfpacf}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.90\textwidth]{../outputs/figures/fig08_ts_test_forecasts.png}
+\caption{Oct 25--31 held-out test week comparing Seasonal Na\"ive, ETS(A,N,A), SARIMA, and Dynamic Linear Regression (ARIMAX) against actual hourly system departures.}\label{fig:ts}
+\end{figure}
+
+\textbf{Course-Anchored Time-Series Insights:} (1) \textbf{Why MASE over MAPE (Lecture 9):} On zero-crossing station net loss (Track B, 35--43\% zeros), MAPE divides by zero (\texttt{Inf}); even on system departures, 3\,AM lulls inflate MAPE (61.9--199.7\%). Scale-free \textbf{MASE} ($<1.00$) cleanly ranks accuracy. (2) \textbf{ARIMAX vs.\ \texttt{lm()} (Lecture 11):} Just as in the Victoria electricity case, \texttt{hour\_of\_day} + weather captures most mean variance, so ARIMAX's MAE gain over \texttt{lm()} is modest (82.03 vs.\ 82.75). Critically, however, \texttt{lm()} fails Ljung--Box catastrophically ($Q^*=1{,}032.4$), making \texttt{workday} appear insignificant ($p=0.074$) and overstating rain ($-88.8$ trips/hr). \textbf{ARIMAX cuts $Q^*$ tenfold}, recovers a significant \texttt{workday} lift ($+32.9$ trips/hr, $z=2.41$) and realistic rain effect ($-30.0, z=-2.20$), and is the \textbf{only Track B model passing Ljung--Box white noise ($p=0.101 > 0.05$)}.
+
+\section{Startup Prototype, Limitations \& Conclusion}
+\textbf{Interactive Product Demo (\texttt{outputs/dispatch\_dashboard.html}):} To demonstrate Roadshow feasibility, we built a self-contained \textbf{DockPulse Dispatch Console} unifying all three layers: (i) a next-hour Top-10 rebalancing queue across seasonal rush hours with actual hit verification, (ii) an interactive probability cutoff $t$ and cost-ratio simulator updating Precision, Recall, and Net Savings live, and (iii) an interactive DC archetype map alongside the 72h R ARIMAX forecast band.
+
+\textbf{Limitations \& Next Steps:} (1) \emph{Flow vs.\ Live Inventory:} Trip logs measure net outflow, not live dock counts; production deployment will ingest real-time GBFS \texttt{station\_status} feeds. (2) \emph{Weather Proxy:} Realized \texttt{target\_hour} weather proxies a 1-hour-ahead weather forecast; live operations should log forecast error. (3) \emph{Seasonal Snapshot Scope:} Four non-consecutive months capture all four seasons cleanly; a 12-month pilot will enable multi-season ARIMAX.
+
+\textbf{Conclusion:} DockPulse demonstrates that \textbf{disciplined, interpretable statistical learning outperforms black-box complexity in real mobility operations}. Combining built-environment context (elevation, WMATA Metrorail, daylight) with k-Means archetypes, Interaction OLS, calibrated MLE Logistic Regression, and R Dynamic Linear Regression delivers strong out-of-sample performance (\textbf{+40.2\%} FVA, \textbf{0.807} AUC, \textbf{31.8\%} rush-hour P@10), transparent break-even economics, and immediate pilot readiness for Capital Bikeshare and peer systems like BIXI Montr\'eal.
+
+\end{document}

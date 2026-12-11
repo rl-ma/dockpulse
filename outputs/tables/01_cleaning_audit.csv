@@ -1,0 +1,7 @@
+step,rows,pct_of_raw
+Raw trips (4 seasonal months),2176592,100.0
+Missing start or end station (dockless e-bikes),529525,24.33
+Duration <= 0 min,0,0.0
+Duration > 24 hours,1276,0.0586
+Started outside study months,275,0.0126
+Final cleaned docked trips,1646866,75.66

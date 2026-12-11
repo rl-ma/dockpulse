@@ -1,0 +1,7 @@
+assumption,test,statistic,p_value,verdict
+1. Linearity,Residuals vs. Fitted (M1 vs M3),M1 R2=0.3644 -> M3 R2=0.3766,Visual,Interactions + Temp^2 improve fit; shrinkage remains at extreme rush hours
+2. Independence,Durbin-Watson (within-station chronological),median=2.0603 (range 1.699-2.358),N/A,Serial correlation present -> motivates Pillar 4 Dynamic Linear Regression (ARIMAX)
+3. Homoskedasticity,White's Test (continuous predictors),"LM=17324.96, F=736.47",0.00e+00,Reject H0 (heteroskedastic) -> remedied via White's HC3 robust standard errors
+4. Normality,"Shapiro-Wilk (n=5,000 subsample) & Q-Q",W=0.9485,1.08e-38,"Heavy tails at rush hours; CLT protects inference at n=134,400"
+Outliers / Leverage,Leverage > 2p/n (0.00216) / 3p/n (0.00324),"9,716 / 511 rows",N/A,High-leverage points correspond to extreme weather/holiday hours
+Influence,Cook's Distance > 4/n (0.000030) / > 1,"9,046 / 0 rows",N/A,Zero observations exceed Cook's D > 1; no single hour distorts OLS

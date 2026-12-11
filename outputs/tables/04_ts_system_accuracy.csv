@@ -1,0 +1,13 @@
+"model","spec","ljung_box_Q","ljung_box_p","white_noise","test_RMSE","test_MAE","test_MAPE","test_MASE","FVA_vs_sNaive_pct"
+"Naive","Y_{t-1}",667.89,0,"No",267.424,210.476,506.88,2.3449,-53.55
+"Seasonal Naive (24h)","Y_{t-24}",797.31,0,"No",194.624,137.071,109.3,1.5271,0
+"Average","Mean(train)",2230.03,0,"No",249.097,202.062,667.95,2.2512,-47.41
+"Drift","Linear drift",667.89,0,"No",257.439,203.505,545.53,2.2673,-48.47
+"SMA(24)","Last 24h mean",NA,NA,NA,248.525,206.617,765.81,2.302,-50.74
+"SES","alpha=1.000",669.08,0,"No",267.422,210.475,506.89,2.3449,-53.55
+"ETS","ETS(A,N,A)",309.63,0,"No",117.699,94.293,199.68,1.0505,31.21
+"ARMA","ARIMA(2,0,2) with non-zero mean",421.13,0,"No",243.424,193.458,648.13,2.1553,-41.14
+"ARIMA (non-seasonal)","ARIMA(2,0,2) with non-zero mean",421.13,0,"No",243.424,193.458,648.13,2.1553,-41.14
+"SARIMA","ARIMA(2,0,0)(2,1,0)[24]",65.87,9.06e-06,"No",163.672,116.46,78.79,1.2975,15.04
+"Standard Linear Reg (lm)","Weather+Workday+HoD",1032.37,0,"No",111.775,82.753,89.27,0.922,39.63
+"Dynamic Linear Reg (ARIMAX)","Regression with ARIMA(2,0,4) errors",100.59,2.38e-11,"No",110.52,82.028,61.85,0.9139,40.16

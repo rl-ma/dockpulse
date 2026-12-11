@@ -1,0 +1,4 @@
+model,val_AUC,test_AUC,fit_sec
+L1: Baseline-Only Logit (MLE),0.6495,0.6834,0.1
+L2: Full Context + Spatial Logit (MLE),0.769,0.8073,0.78
+RF Classifier Benchmark (Excluded),0.8,0.8285,1.45

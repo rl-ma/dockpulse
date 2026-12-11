@@ -1,0 +1,5 @@
+season,abs_err_m0,abs_err_m3,pct_improvement
+fall,1.7712,1.7975,-1.48
+spring,1.714,1.7162,-0.13
+summer,1.7949,1.7976,-0.15
+winter,1.0816,0.9023,16.58

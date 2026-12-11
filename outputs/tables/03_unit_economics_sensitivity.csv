@@ -1,0 +1,5 @@
+cost_ratio_Cshort_to_Ctruck,illustrative_Ctruck_usd,illustrative_Cshortage_usd,bayes_theoretical_t,val_optimal_t,test_precision,test_recall,test_dispatches,test_net_savings_usd,pct_shortage_cost_saved
+1.5,12.0,18.0,0.67,0.81,0.64,0.0945,850,-408.0,-0.4
+2.0,12.0,24.0,0.5,0.71,0.601,0.1313,1258,3048.0,2.2
+3.0,12.0,36.0,0.33,0.41,0.4612,0.2788,3480,16020.0,7.7
+4.0,12.0,48.0,0.25,0.34,0.4228,0.3318,4517,37476.0,13.6
